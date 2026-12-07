@@ -19,8 +19,42 @@ def test_git_sha_comes_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     assert Settings(_env_file=None).git_sha == "abc1234"
 
 
-def test_stack_env_example_is_loadable() -> None:
+def test_langfuse_settings_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    for variable in (
+        "LANGFUSE_PUBLIC_KEY",
+        "LANGFUSE_SECRET_KEY",
+        "LANGFUSE_BASE_URL",
+        "LANGFUSE_TRACING_ENVIRONMENT",
+        "IA_MODEL",
+    ):
+        monkeypatch.delenv(variable, raising=False)
+
+    settings = Settings(_env_file=None)
+
+    assert settings.langfuse_public_key == ""
+    assert settings.langfuse_secret_key == ""
+    assert settings.langfuse_base_url == "<% .LangfuseBaseURL %>"
+    assert settings.langfuse_tracing_environment == "development"
+    assert settings.ia_model == "gpt-6.2-sol"
+
+
+def test_stack_env_example_is_loadable(monkeypatch: pytest.MonkeyPatch) -> None:
+    for variable in (
+        "CORS_ORIGINS",
+        "LOG_LEVEL",
+        "LANGFUSE_PUBLIC_KEY",
+        "LANGFUSE_SECRET_KEY",
+        "LANGFUSE_BASE_URL",
+        "LANGFUSE_TRACING_ENVIRONMENT",
+        "IA_MODEL",
+    ):
+        monkeypatch.delenv(variable, raising=False)
     settings = Settings(_env_file=RAIZ / "stack.env.example")
 
     assert settings.cors_origins == "https://exemplo.algarys.com.br"
     assert settings.log_level == "INFO"
+    assert settings.langfuse_public_key == ""
+    assert settings.langfuse_secret_key == ""
+    assert settings.langfuse_base_url == "<% .LangfuseBaseURL %>"
+    assert settings.langfuse_tracing_environment == "homolog"
+    assert settings.ia_model == "gpt-6.2-sol"
