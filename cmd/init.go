@@ -1,9 +1,11 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -75,15 +77,7 @@ func runInit(cmd *cobra.Command, args []string) {
 				Description("Use kebab-case (ex: meu-projeto)").
 				Placeholder("meu-projeto").
 				Value(&config.Name).
-				Validate(func(s string) error {
-					if s == "" {
-						return fmt.Errorf("nome é obrigatório")
-					}
-					if strings.Contains(s, " ") {
-						return fmt.Errorf("use hífen ao invés de espaços")
-					}
-					return nil
-				}),
+				Validate(validateProjectName),
 
 			huh.NewInput().
 				Title("📝 Descrição").
@@ -134,8 +128,6 @@ func runInit(cmd *cobra.Command, args []string) {
 		}
 	}
 
-	// Normalizar nome do projeto
-	config.Name = strings.ToLower(strings.ReplaceAll(config.Name, " ", "-"))
 	moduleName := strings.ReplaceAll(config.Name, "-", "_")
 
 	fmt.Println()
@@ -286,6 +278,21 @@ func runInit(cmd *cobra.Command, args []string) {
 		PaddingLeft(2)
 	fmt.Println(tipStyle.Render(fmt.Sprintf("%s Dica: use 'algarys --help' para ver outros comandos", ui.IconMagic)))
 	fmt.Println()
+}
+
+// O name: do Compose, o repositório/imagens algarys_<nome> no GHCR e o name do pyproject aceitam este formato.
+var projectNamePattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+func validateProjectName(s string) error {
+	switch {
+	case s == "":
+		return errors.New("nome é obrigatório")
+	case strings.Contains(s, " "):
+		return errors.New("use hífen ao invés de espaços")
+	case !projectNamePattern.MatchString(s):
+		return errors.New("use só letras minúsculas, números e hífen, sem hífen no início, no fim ou repetido (ex: meu-projeto)")
+	}
+	return nil
 }
 
 // O uv run python -m app prende o terminal, por isso o front vai em outro.
