@@ -1,4 +1,4 @@
-<%- if eq .Framework "openai-agents" %>
+<%- if eq .Framework "openai-agents" -%>
 from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import Mock
@@ -41,7 +41,7 @@ def test_chave_de_settings_chega_ao_sdk(monkeypatch: pytest.MonkeyPatch) -> None
     assistente.montar_assistente()
 
     definir_chave.assert_called_once_with("sk-teste")
-<%- else %>
+<%- else -%>
 from datetime import UTC, datetime
 from typing import Any
 
