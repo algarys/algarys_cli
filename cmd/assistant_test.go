@@ -36,9 +36,9 @@ func TestProjetoGeradoNaoTrazClassesBaseAntigas(t *testing.T) {
 }
 
 func TestReadmeDocumentaFrameworkEscolhido(t *testing.T) {
-	for _, tc := range []struct{ framework, nome string }{
-		{"openai-agents", "OpenAI Agents SDK"},
-		{"langgraph", "LangGraph"},
+	for _, tc := range []struct{ framework, nome, outro string }{
+		{"openai-agents", "OpenAI Agents SDK", "LangGraph"},
+		{"langgraph", "LangGraph", "OpenAI Agents SDK"},
 	} {
 		t.Run(tc.framework, func(t *testing.T) {
 			dir := generateAssistantProject(t, tc.framework)
@@ -51,6 +51,9 @@ func TestReadmeDocumentaFrameworkEscolhido(t *testing.T) {
 				t.Fatal("README sem seção Agentes")
 			}
 			section, _, _ = strings.Cut(section, "\n## ")
+			if strings.Contains(section, tc.outro) {
+				t.Errorf("seção Agentes contém o outro framework %q", tc.outro)
+			}
 			for _, want := range []string{tc.nome, "app/ia/agents/assistente.py", "app/ia/agents/tools/", "app/ia/prompts/"} {
 				if !strings.Contains(section, want) {
 					t.Errorf("seção Agentes não contém %q", want)
