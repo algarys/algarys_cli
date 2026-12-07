@@ -14,25 +14,24 @@ func TestProjetoGeradoPassaNosPortoes(t *testing.T) {
 	}
 	for _, tool := range []string{"uv", "git"} {
 		if _, err := exec.LookPath(tool); err != nil {
-			t.Fatalf("%s não está disponível: %v", tool, err)
+			t.Skipf("%s não está disponível: %v", tool, err)
 		}
 	}
 
-	cases := []struct {
-		name   string
-		config ProjectConfig
-	}{
-		{
-			name: "projeto atual sem frontend",
+	for _, framework := range []string{"openai-agents", "langgraph"} {
+		tc := struct {
+			name   string
+			config ProjectConfig
+		}{
+			name: framework,
 			config: ProjectConfig{
 				Name:          "meu-projeto",
 				Description:   "Projeto de teste",
 				PythonVersion: "3.12",
 				TemFrontend:   false,
+				Framework:     framework,
 			},
-		},
-	}
-	for _, tc := range cases {
+		}
 		t.Run(tc.name, func(t *testing.T) {
 			for _, key := range []string{
 				"OPENAI_API_KEY", "ANTHROPIC_API_KEY",

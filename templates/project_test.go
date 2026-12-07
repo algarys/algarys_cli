@@ -11,7 +11,7 @@ import (
 
 func TestRenderProjectGeneratesGovernanceFiles(t *testing.T) {
 	dest := t.TempDir()
-	if err := RenderProject(dest, NewData("meu-projeto", false)); err != nil {
+	if err := RenderProject(dest, NewData("meu-projeto", false, "openai-agents")); err != nil {
 		t.Fatalf("RenderProject() error = %v", err)
 	}
 
@@ -48,7 +48,7 @@ func TestRenderProjectGeneratesGovernanceFiles(t *testing.T) {
 func TestProjectTemplatesNeverGenerateCodeowners(t *testing.T) {
 	for _, temFrontend := range []bool{false, true} {
 		dest := t.TempDir()
-		if err := RenderProject(dest, NewData("p", temFrontend)); err != nil {
+		if err := RenderProject(dest, NewData("p", temFrontend, "openai-agents")); err != nil {
 			t.Fatalf("RenderProject() error = %v", err)
 		}
 		err := filepath.WalkDir(dest, func(path string, entry fs.DirEntry, err error) error {
@@ -66,7 +66,7 @@ func TestProjectTemplatesNeverGenerateCodeowners(t *testing.T) {
 func renderDefault(t *testing.T) string {
 	t.Helper()
 	dest := t.TempDir()
-	if err := RenderProject(dest, NewData("meu-projeto", false)); err != nil {
+	if err := RenderProject(dest, NewData("meu-projeto", false, "openai-agents")); err != nil {
 		t.Fatalf("RenderProject() error = %v", err)
 	}
 	return dest
@@ -216,7 +216,7 @@ func TestRenderProjectGeneratesPortainerDeployScript(t *testing.T) {
 	}
 	for temFrontend, esperado := range casos {
 		dest := t.TempDir()
-		if err := RenderProject(dest, NewData("meu-projeto", temFrontend)); err != nil {
+		if err := RenderProject(dest, NewData("meu-projeto", temFrontend, "openai-agents")); err != nil {
 			t.Fatalf("RenderProject() error = %v", err)
 		}
 		script := readFile(t, filepath.Join(dest, "scripts", "deploy_portainer.py"))
@@ -263,7 +263,7 @@ func TestRenderProjectGeneratesProductionDeploy(t *testing.T) {
 	)
 
 	comFront := t.TempDir()
-	if err := RenderProject(comFront, NewData("meu-projeto", true)); err != nil {
+	if err := RenderProject(comFront, NewData("meu-projeto", true, "openai-agents")); err != nil {
 		t.Fatal(err)
 	}
 	assertContains(t, "deploy.yml com front",
@@ -316,7 +316,7 @@ func TestRenderProjectGeneratesADRs(t *testing.T) {
 	}
 
 	comFront := t.TempDir()
-	if err := RenderProject(comFront, NewData("meu-projeto", true)); err != nil {
+	if err := RenderProject(comFront, NewData("meu-projeto", true, "openai-agents")); err != nil {
 		t.Fatal(err)
 	}
 	assertContains(t, "ADR-0002",
@@ -328,7 +328,7 @@ func TestRenderProjectGeneratesADRs(t *testing.T) {
 func renderWithFrontend(t *testing.T) string {
 	t.Helper()
 	dest := t.TempDir()
-	if err := RenderProject(dest, NewData("meu-projeto", true)); err != nil {
+	if err := RenderProject(dest, NewData("meu-projeto", true, "openai-agents")); err != nil {
 		t.Fatalf("RenderProject() error = %v", err)
 	}
 	return dest
@@ -440,7 +440,7 @@ func TestRenderProjectGeneratesFrontCIAndBuild(t *testing.T) {
 func TestRenderProjectGeneratesLocalCompose(t *testing.T) {
 	for _, temFrontend := range []bool{false, true} {
 		dest := t.TempDir()
-		if err := RenderProject(dest, NewData("meu-projeto", temFrontend)); err != nil {
+		if err := RenderProject(dest, NewData("meu-projeto", temFrontend, "openai-agents")); err != nil {
 			t.Fatalf("RenderProject() error = %v", err)
 		}
 		compose := readFile(t, filepath.Join(dest, "docker-compose.yml"))

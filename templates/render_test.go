@@ -22,7 +22,7 @@ func TestRenderSubstitutesPlaceholders(t *testing.T) {
 	}
 	dest := t.TempDir()
 
-	if err := render(fsys, dest, NewData("meu-projeto", false)); err != nil {
+	if err := render(fsys, dest, NewData("meu-projeto", false, "openai-agents")); err != nil {
 		t.Fatalf("render() error = %v", err)
 	}
 
@@ -41,7 +41,7 @@ func TestRenderSkipsFrontendWithoutFrontend(t *testing.T) {
 
 	for _, temFrontend := range []bool{false, true} {
 		dest := t.TempDir()
-		if err := render(fsys, dest, NewData("p", temFrontend)); err != nil {
+		if err := render(fsys, dest, NewData("p", temFrontend, "openai-agents")); err != nil {
 			t.Fatalf("render() error = %v", err)
 		}
 		if _, err := os.Stat(filepath.Join(dest, "README.md")); err != nil {
@@ -63,7 +63,7 @@ func TestRenderSkipsFrontendOnlyFilesWithoutFrontend(t *testing.T) {
 
 	for _, temFrontend := range []bool{false, true} {
 		dest := t.TempDir()
-		if err := render(fsys, dest, NewData("p", temFrontend)); err != nil {
+		if err := render(fsys, dest, NewData("p", temFrontend, "openai-agents")); err != nil {
 			t.Fatalf("render() error = %v", err)
 		}
 		if _, err := os.Stat(filepath.Join(dest, "docs", "adr", "0001-deploy-pela-api-do-portainer.md")); err != nil {
