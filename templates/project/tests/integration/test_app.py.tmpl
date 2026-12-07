@@ -31,7 +31,12 @@ def logs_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Path]:
     logger.add(sys.stderr)
 
 
-def test_app_starts_with_logging_and_serves_health(logs_dir: Path) -> None:
+def test_app_starts_with_logging_and_serves_health(
+    logs_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:<% if eq .Framework "openai-agents" %>
+    disabled = Mock(name="set_tracing_disabled")
+    monkeypatch.setattr("agents.set_tracing_disabled", disabled)
+    monkeypatch.setattr(observability, "set_tracing_disabled", disabled, raising=False)<% end %>
     with TestClient(app) as client:
         response = client.get("/health")
         logger.info("app no ar")
@@ -44,7 +49,10 @@ def test_app_starts_with_logging_and_serves_health(logs_dir: Path) -> None:
 def test_app_starts_without_langfuse_keys(
     logs_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    importlib.reload(observability)
+    importlib.reload(observability)<% if eq .Framework "openai-agents" %>
+    disabled = Mock(name="set_tracing_disabled")
+    monkeypatch.setattr("agents.set_tracing_disabled", disabled)
+    monkeypatch.setattr(observability, "set_tracing_disabled", disabled, raising=False)<% end %>
     langfuse = Mock(name="Langfuse")
     monkeypatch.setattr("langfuse.Langfuse", langfuse)
     monkeypatch.setattr(observability, "Langfuse", langfuse, raising=False)
