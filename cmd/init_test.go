@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/algarys/algarys_cli/templates"
 )
 
 func TestProjectStepsSyncUVAfterFilesAndBeforeInitialCommit(t *testing.T) {
@@ -60,7 +62,13 @@ func generatedConfigFile(t *testing.T, name string) string {
 	if err := os.MkdirAll(projectDir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	createConfigFiles(projectDir, "meu_projeto", "Descrição", "3.12")
+	if name == "pyproject.toml" {
+		if err := templates.RenderProject(projectDir, templates.NewData("meu-projeto", false)); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		createConfigFiles(projectDir, "meu_projeto", "Descrição", "3.12")
+	}
 	content, err := os.ReadFile(filepath.Join(projectDir, name))
 	if err != nil {
 		t.Fatal(err)
