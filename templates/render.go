@@ -19,13 +19,17 @@ const (
 // e [[ ]] do bash.
 const leftDelim, rightDelim = "<%", "%>"
 
+// LangfuseBaseURL é a instância compartilhada de desenvolvimento e homolog.
+const LangfuseBaseURL = "https://langfuse.algarys.com.br"
+
 type Data struct {
-	Projeto       string
-	Repositorio   string
-	Registro      string
-	Description   string
-	PythonVersion string
-	TemFrontend   bool
+	Projeto         string
+	Repositorio     string
+	Registro        string
+	Description     string
+	PythonVersion   string
+	TemFrontend     bool
+	LangfuseBaseURL string
 }
 
 func temFrontend(d Data) bool { return d.TemFrontend }
@@ -39,11 +43,12 @@ var conditionalPaths = map[string]func(Data) bool{
 func NewData(projeto string, temFrontend bool) Data {
 	repositorio := "algarys_" + projeto
 	return Data{
-		Projeto:       projeto,
-		Repositorio:   repositorio,
-		Registro:      "ghcr.io/algarys/" + repositorio,
-		PythonVersion: "3.12",
-		TemFrontend:   temFrontend,
+		Projeto:         projeto,
+		Repositorio:     repositorio,
+		Registro:        "ghcr.io/algarys/" + repositorio,
+		PythonVersion:   "3.12",
+		TemFrontend:     temFrontend,
+		LangfuseBaseURL: LangfuseBaseURL,
 	}
 }
 
