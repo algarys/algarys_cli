@@ -308,8 +308,8 @@ func TestValidateProjectNameRejectsWhatComposeAndGHCRRefuse(t *testing.T) {
 			t.Errorf("%q deveria ser recusado", name)
 			continue
 		}
-		if err.Error() == "" {
-			t.Errorf("%q recusado sem mensagem", name)
+		if name != "" && !strings.Contains(err.Error(), "hífen") {
+			t.Errorf("%q: mensagem deveria orientar o formato, veio %q", name, err)
 		}
 	}
 }

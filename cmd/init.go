@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -279,22 +280,22 @@ func runInit(cmd *cobra.Command, args []string) {
 	fmt.Println()
 }
 
-// O uv run python -m app prende o terminal, por isso o front vai em outro.
-// Compose, o repositório algarys_<nome> no GHCR e o módulo Python aceitam todos este formato.
+// O name: do Compose e o repositório/imagens algarys_<nome> no GHCR aceitam este formato.
 var projectNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 
 func validateProjectName(s string) error {
 	switch {
 	case s == "":
-		return fmt.Errorf("nome é obrigatório")
+		return errors.New("nome é obrigatório")
 	case strings.Contains(s, " "):
-		return fmt.Errorf("use hífen ao invés de espaços")
+		return errors.New("use hífen ao invés de espaços")
 	case !projectNamePattern.MatchString(s):
-		return fmt.Errorf("use só letras minúsculas, números e hífen, começando por letra ou número (ex: meu-projeto)")
+		return errors.New("use só letras minúsculas, números e hífen, começando por letra ou número (ex: meu-projeto)")
 	}
 	return nil
 }
 
+// O uv run python -m app prende o terminal, por isso o front vai em outro.
 func nextSteps(config ProjectConfig) []string {
 	steps := []string{
 		"cd " + config.Name, "cp .env.example .env", "docker compose up -d --wait",
