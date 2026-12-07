@@ -27,5 +27,6 @@ async def responder(mensagem: str, session_id: str) -> str:
             {"messages": [HumanMessage(content=mensagem)]},
             config={"callbacks": callbacks()},
         )
-    return str(resultado["messages"][-1].content)
+    # Pela Responses API o content vem em blocos; .text junta só o texto.
+    return str(resultado["messages"][-1].text)
 <%- end %>
