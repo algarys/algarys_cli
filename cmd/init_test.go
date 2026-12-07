@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/algarys/algarys_cli/templates"
 )
 
 func TestProjectStepsSyncUVAfterFilesAndBeforeInitialCommit(t *testing.T) {
@@ -60,7 +62,13 @@ func generatedConfigFile(t *testing.T, name string) string {
 	if err := os.MkdirAll(projectDir, 0755); err != nil {
 		t.Fatal(err)
 	}
-	createConfigFiles(projectDir, "meu_projeto", "Descrição", "3.12")
+	if name == "pyproject.toml" {
+		if err := templates.RenderProject(projectDir, templates.NewData("meu-projeto", false)); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		createConfigFiles(projectDir, "meu_projeto", "Descrição", "3.12")
+	}
 	content, err := os.ReadFile(filepath.Join(projectDir, name))
 	if err != nil {
 		t.Fatal(err)
@@ -150,6 +158,44 @@ func TestGeneratedProjectRequiresFullCoverage(t *testing.T) {
 		if !strings.Contains(pyproject, expected) {
 			t.Errorf("pyproject.toml não contém %q", expected)
 		}
+	}
+}
+
+func TestProjectStepsPreserveDescriptionAndPythonVersionInPyproject(t *testing.T) {
+	projectDir := filepath.Join(t.TempDir(), "meu-projeto")
+	replaceCommandRunner(t, func(dir, stdin, name string, args ...string) (string, error) {
+		return "", nil
+	})
+	config := ProjectConfig{
+		Name:          projectDir,
+		Description:   "Projeto de teste com descrição personalizada",
+		PythonVersion: "3.11",
+	}
+	for _, step := range projectSteps(config, "meu_projeto") {
+		if err := step.action(); err != nil {
+			t.Fatalf("%s: %v", step.message, err)
+		}
+	}
+
+	content, err := os.ReadFile(filepath.Join(projectDir, "pyproject.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pyproject := string(content)
+	for _, expected := range []string{
+		`description = "` + config.Description + `"`,
+		`requires-python = ">=3.11"`,
+	} {
+		if !strings.Contains(pyproject, expected) {
+			t.Errorf("pyproject.toml não contém %q", expected)
+		}
+	}
+	mypySection := regexp.MustCompile(`(?m)^\[tool\.mypy\]\s*\n([^\[]*)`).FindStringSubmatch(pyproject)
+	if mypySection == nil {
+		t.Fatal("pyproject.toml não contém a seção [tool.mypy]")
+	}
+	if !strings.Contains(mypySection[1], `python_version = "3.11"`) {
+		t.Errorf("[tool.mypy] não usa a versão do Python escolhida:\n%s", mypySection[1])
 	}
 }
 
