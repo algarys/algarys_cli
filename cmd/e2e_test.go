@@ -14,7 +14,7 @@ func TestProjetoGeradoPassaNosPortoes(t *testing.T) {
 	}
 	for _, tool := range []string{"uv", "git"} {
 		if _, err := exec.LookPath(tool); err != nil {
-			t.Skipf("%s não está disponível: %v", tool, err)
+			t.Fatalf("%s não está disponível: %v", tool, err)
 		}
 	}
 
