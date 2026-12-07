@@ -1,0 +1,9 @@
+# ADR-0004 — Langfuse compartilhado fora de produção, do cliente em produção
+
+**Decisão.** Os traces dos agentes vão para o Langfuse, em duas instâncias. Desenvolvimento e homolog usam a instância compartilhada da Algarys, self-hosted na VPS, em `<% .LangfuseBaseURL %>`. Nela, cada repositório tem um projeto do Langfuse, com um par de chaves, usado pelos dois ambientes; o que separa um do outro é `LANGFUSE_TRACING_ENVIRONMENT` (`development` no `.env`, `homolog` na stack de homolog). Produção usa uma instância própria do cliente, self-hosted no servidor dele, com outro projeto e outro par de chaves, e `LANGFUSE_TRACING_ENVIRONMENT=producao`.
+
+**Por quê.** Trace de agente carrega o conteúdo da conversa: mensagem do usuário, resposta do modelo, argumentos de tool. O conteúdo de conversa de produção não sai do servidor do cliente, assim como o banco dele. Fora de produção os dados são de teste, e uma instância só para todos os projetos poupa subir e manter um Langfuse por repositório. Um projeto por repositório mantém as chaves e os traces de cada sistema separados; dividir desenvolvimento e homolog pelo ambiente, e não por projeto, deixa os dois na mesma tela e com um par de chaves só.
+
+**Como.** O projeto gerado leva só o SDK, a configuração e as variáveis: nenhum container novo no `docker-compose.yml` nem no `docker-compose.prod.yml`. A instância de cada ambiente é escolhida por `LANGFUSE_BASE_URL` e pelo par `LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY` no `.env` e nas variáveis de cada stack do Portainer.
+
+**Consequência.** Ir para produção exige subir o Langfuse no servidor do cliente, criar nele o projeto e o par de chaves e preencher as quatro variáveis `LANGFUSE_*` na stack de produção, inclusive `LANGFUSE_BASE_URL`. Até lá, as chaves de produção ficam vazias e nada é enviado.

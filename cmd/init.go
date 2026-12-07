@@ -537,7 +537,7 @@ class ValidationError(AppError):
 `
 	os.WriteFile(filepath.Join(basePath, "core", "exceptions.py"), []byte(coreExample), 0644)
 
-	settingsModule := `"""Configurações da aplicação via pydantic-settings."""
+	settingsModule := fmt.Sprintf(`"""Configurações da aplicação via pydantic-settings."""
 
 from functools import lru_cache
 
@@ -564,6 +564,15 @@ class Settings(BaseSettings):
     # Anthropic
     anthropic_api_key: str = ""
 
+    # Langfuse
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+    langfuse_base_url: str = "%s"
+    langfuse_tracing_environment: str = "development"
+
+    # Modelo dos agentes
+    ia_model: str = "gpt-6.2-sol"
+
     # Temporal
     temporal_host: str = "localhost:7233"
     temporal_namespace: str = "default"
@@ -578,7 +587,7 @@ def get_settings() -> Settings:
 
 
 settings = get_settings()
-`
+`, templates.LangfuseBaseURL)
 	os.WriteFile(filepath.Join(basePath, "core", "settings.py"), []byte(settingsModule), 0644)
 
 	loggingSetup := `"""Configuração centralizada de logging."""
@@ -854,11 +863,20 @@ wandb/
 	os.WriteFile(filepath.Join(projectName, ".gitignore"), []byte(gitignore), 0644)
 
 	// .env.example
-	envExample := `# OpenAI
+	envExample := fmt.Sprintf(`# OpenAI
 OPENAI_API_KEY=sk-...
 
 # Anthropic
 ANTHROPIC_API_KEY=sk-ant-...
+
+# Langfuse — chaves do projeto deste repositório na instância compartilhada
+LANGFUSE_PUBLIC_KEY=
+LANGFUSE_SECRET_KEY=
+LANGFUSE_BASE_URL=%s
+LANGFUSE_TRACING_ENVIRONMENT=development
+
+# Modelo dos agentes — gpt-6.2-astra é o modelo de topo
+IA_MODEL=gpt-6.2-sol
 
 # Temporal
 TEMPORAL_HOST=localhost:7233
@@ -870,7 +888,7 @@ DATABASE_URL=postgresql+asyncpg://user:pass@localhost:5432/db
 # CORS — use "*" para liberar tudo (dev) ou lista separada por vírgula (prod)
 # Exemplo prod: CORS_ORIGINS=https://app.algarys.com.br,https://admin.algarys.com.br
 CORS_ORIGINS=*
-`
+`, templates.LangfuseBaseURL)
 	os.WriteFile(filepath.Join(projectName, ".env.example"), []byte(envExample), 0644)
 
 	// README.md
@@ -888,6 +906,7 @@ feature/* → dev → main
 - main é a fonte de verdade e de release.
 - Pull Requests para main devem partir exclusivamente de dev ou de hotfix/*.
 
+%s
 %s
 ## Estrutura do Projeto
 
@@ -980,7 +999,7 @@ uv run mypy app/
 ---
 
 Criado com [Algarys CLI](https://github.com/algarys/algarys_cli)
-`, projectName, description, readmePipeline, pythonVersion)
+`, projectName, description, readmePipeline, readmeObservabilidade, pythonVersion)
 
 	os.WriteFile(filepath.Join(projectName, "README.md"), []byte(readme), 0644)
 }
@@ -1010,3 +1029,18 @@ const readmePipeline = "## Pipeline\n\n" +
 	"**Actions → Rollback → Run workflow**, escolhendo o ambiente e uma tag `sha-<7>` já publicada no GHCR. " +
 	"`homolog` roda da `dev` e `producao` roda da `main`: dispare a partir da branch certa. " +
 	"O workflow redeploya a stack com essa tag e move a etiqueta do ambiente para ela.\n"
+
+const readmeObservabilidade = "## Observabilidade\n\n" +
+	"A observabilidade dos agentes fica no Langfuse. Desenvolvimento e homolog usam a instância compartilhada da Algarys; " +
+	"produção usa a instância do cliente, no servidor dele (ADR-0004).\n\n" +
+	"| Variável | O que é |\n" +
+	"|---|---|\n" +
+	"| `LANGFUSE_PUBLIC_KEY` | Chave pública do projeto no Langfuse |\n" +
+	"| `LANGFUSE_SECRET_KEY` | Chave secreta do projeto no Langfuse |\n" +
+	"| `LANGFUSE_BASE_URL` | URL da instância: a compartilhada no `.env` e em homolog, a do cliente em produção |\n" +
+	"| `LANGFUSE_TRACING_ENVIRONMENT` | `development` no `.env`, `homolog` e `producao` nas stacks |\n\n" +
+	"Para configurar:\n\n" +
+	"1. Criar o projeto deste repositório na instância compartilhada e gerar o par de chaves.\n" +
+	"2. Preencher `LANGFUSE_PUBLIC_KEY` e `LANGFUSE_SECRET_KEY` no `.env` e nas variáveis da stack de homolog.\n" +
+	"3. Em produção, criar o projeto e as chaves na instância do cliente e preencher as quatro variáveis na stack de produção, " +
+	"inclusive `LANGFUSE_BASE_URL`.\n"
