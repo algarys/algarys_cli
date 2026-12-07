@@ -280,8 +280,8 @@ func runInit(cmd *cobra.Command, args []string) {
 	fmt.Println()
 }
 
-// O name: do Compose e o repositório/imagens algarys_<nome> no GHCR aceitam este formato.
-var projectNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+// O name: do Compose, o repositório/imagens algarys_<nome> no GHCR e o name do pyproject aceitam este formato.
+var projectNamePattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 func validateProjectName(s string) error {
 	switch {
@@ -290,7 +290,7 @@ func validateProjectName(s string) error {
 	case strings.Contains(s, " "):
 		return errors.New("use hífen ao invés de espaços")
 	case !projectNamePattern.MatchString(s):
-		return errors.New("use só letras minúsculas, números e hífen, começando por letra ou número (ex: meu-projeto)")
+		return errors.New("use só letras minúsculas, números e hífen, sem hífen no início, no fim ou repetido (ex: meu-projeto)")
 	}
 	return nil
 }

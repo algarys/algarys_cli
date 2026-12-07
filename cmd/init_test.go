@@ -302,7 +302,7 @@ func TestValidateProjectNameAcceptsKebabCase(t *testing.T) {
 }
 
 func TestValidateProjectNameRejectsWhatComposeAndGHCRRefuse(t *testing.T) {
-	for _, name := range []string{"", "meu projeto", "meu.projeto", "Meu_Projeto", "-projeto", "projeto!"} {
+	for _, name := range []string{"", "meu projeto", "meu.projeto", "Meu_Projeto", "-projeto", "projeto!", "projeto-", "meu--projeto"} {
 		err := validateProjectName(name)
 		if err == nil {
 			t.Errorf("%q deveria ser recusado", name)
