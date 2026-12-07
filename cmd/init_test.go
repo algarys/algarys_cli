@@ -292,3 +292,24 @@ func TestNextStepsStartFrontendInAnotherTerminalWithEnv(t *testing.T) {
 		t.Errorf("último passo com front = %q", got)
 	}
 }
+
+func TestValidateProjectNameAcceptsKebabCase(t *testing.T) {
+	for _, name := range []string{"meu-projeto", "projeto2"} {
+		if err := validateProjectName(name); err != nil {
+			t.Errorf("%q deveria ser aceito: %v", name, err)
+		}
+	}
+}
+
+func TestValidateProjectNameRejectsWhatComposeAndGHCRRefuse(t *testing.T) {
+	for _, name := range []string{"", "meu projeto", "meu.projeto", "Meu_Projeto", "-projeto", "projeto!"} {
+		err := validateProjectName(name)
+		if err == nil {
+			t.Errorf("%q deveria ser recusado", name)
+			continue
+		}
+		if err.Error() == "" {
+			t.Errorf("%q recusado sem mensagem", name)
+		}
+	}
+}

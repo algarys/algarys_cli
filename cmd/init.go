@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -75,15 +76,7 @@ func runInit(cmd *cobra.Command, args []string) {
 				Description("Use kebab-case (ex: meu-projeto)").
 				Placeholder("meu-projeto").
 				Value(&config.Name).
-				Validate(func(s string) error {
-					if s == "" {
-						return fmt.Errorf("nome é obrigatório")
-					}
-					if strings.Contains(s, " ") {
-						return fmt.Errorf("use hífen ao invés de espaços")
-					}
-					return nil
-				}),
+				Validate(validateProjectName),
 
 			huh.NewInput().
 				Title("📝 Descrição").
@@ -134,8 +127,6 @@ func runInit(cmd *cobra.Command, args []string) {
 		}
 	}
 
-	// Normalizar nome do projeto
-	config.Name = strings.ToLower(strings.ReplaceAll(config.Name, " ", "-"))
 	moduleName := strings.ReplaceAll(config.Name, "-", "_")
 
 	fmt.Println()
@@ -289,6 +280,21 @@ func runInit(cmd *cobra.Command, args []string) {
 }
 
 // O uv run python -m app prende o terminal, por isso o front vai em outro.
+// Compose, o repositório algarys_<nome> no GHCR e o módulo Python aceitam todos este formato.
+var projectNamePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+
+func validateProjectName(s string) error {
+	switch {
+	case s == "":
+		return fmt.Errorf("nome é obrigatório")
+	case strings.Contains(s, " "):
+		return fmt.Errorf("use hífen ao invés de espaços")
+	case !projectNamePattern.MatchString(s):
+		return fmt.Errorf("use só letras minúsculas, números e hífen, começando por letra ou número (ex: meu-projeto)")
+	}
+	return nil
+}
+
 func nextSteps(config ProjectConfig) []string {
 	steps := []string{
 		"cd " + config.Name, "cp .env.example .env", "docker compose up -d --wait",
