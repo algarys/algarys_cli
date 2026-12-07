@@ -1,0 +1,23 @@
+from unittest.mock import Mock
+
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
+    InMemorySpanExporter,
+)
+
+from app.core import observability
+from app.core.settings import Settings
+
+
+def test_span_exporter_is_passed_to_client(
+    observability_mocks: dict[str, Mock],
+) -> None:
+    exporter = InMemorySpanExporter()
+
+    observability.setup_observability(
+        Settings(
+            _env_file=None, langfuse_public_key="pk-test", langfuse_secret_key="sk-test"
+        ),
+        span_exporter=exporter,
+    )
+
+    assert observability_mocks["client"].call_args.kwargs["span_exporter"] is exporter
