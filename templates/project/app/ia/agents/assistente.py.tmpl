@@ -1,0 +1,69 @@
+"""Agente de exemplo, com a tool hora_atual."""
+
+from pathlib import Path
+
+<%- if eq .Framework "openai-agents" %>
+
+from agents import Agent, function_tool, set_default_openai_key
+
+from app.core.settings import Settings
+from app.ia.agents.tools.hora import hora_atual
+
+_PROMPT = Path(__file__).resolve().parent.parent / "prompts" / "assistente.md"
+
+
+def montar_assistente() -> Agent[None]:
+    settings = Settings()
+    if settings.openai_api_key:
+        set_default_openai_key(settings.openai_api_key)
+    return Agent(
+        name="assistente",
+        instructions=_PROMPT.read_text(encoding="utf-8"),
+        model=settings.ia_model,
+        tools=[function_tool(hora_atual)],
+    )
+<%- else %>
+
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import SystemMessage
+from langchain_core.tools import tool
+from langchain_openai import ChatOpenAI
+from langgraph.graph import START, MessagesState, StateGraph
+from langgraph.graph.state import CompiledStateGraph
+from langgraph.prebuilt import ToolNode, tools_condition
+from pydantic import SecretStr
+
+from app.core.settings import Settings
+from app.ia.agents.tools.hora import hora_atual
+
+_PROMPT = Path(__file__).resolve().parent.parent / "prompts" / "assistente.md"
+
+
+def montar_modelo() -> BaseChatModel:
+    settings = Settings()
+    return ChatOpenAI(
+        model=settings.ia_model,
+        api_key=SecretStr(settings.openai_api_key),
+        use_responses_api=True,
+    )
+
+
+def montar_grafo(
+    modelo: BaseChatModel,
+) -> CompiledStateGraph[MessagesState, None, MessagesState, MessagesState]:
+    tools = [tool(hora_atual)]
+    modelo_com_tools = modelo.bind_tools(tools)
+    instrucoes = SystemMessage(_PROMPT.read_text(encoding="utf-8"))
+
+    def chamar_modelo(state: MessagesState) -> MessagesState:
+        resposta = modelo_com_tools.invoke([instrucoes, *state["messages"]])
+        return {"messages": [resposta]}
+
+    grafo = StateGraph(MessagesState)
+    grafo.add_node("modelo", chamar_modelo)
+    grafo.add_node("tools", ToolNode(tools))
+    grafo.add_edge(START, "modelo")
+    grafo.add_conditional_edges("modelo", tools_condition)
+    grafo.add_edge("tools", "modelo")
+    return grafo.compile()
+<%- end %>

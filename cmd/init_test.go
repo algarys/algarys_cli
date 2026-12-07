@@ -67,7 +67,7 @@ func generatedConfigFile(t *testing.T, name string) string {
 			t.Fatal(err)
 		}
 	} else {
-		createConfigFiles(projectDir, "meu_projeto", "Descrição", "3.12")
+		createConfigFiles(projectDir, "meu_projeto", "Descrição", "3.12", "openai-agents")
 	}
 	content, err := os.ReadFile(filepath.Join(projectDir, name))
 	if err != nil {
