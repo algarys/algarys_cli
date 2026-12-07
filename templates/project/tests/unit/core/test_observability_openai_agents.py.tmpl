@@ -1,0 +1,41 @@
+from unittest.mock import Mock
+
+from app.core import observability
+from app.core.settings import Settings
+
+
+def test_enabled_langfuse_instruments_without_disabling_tracing(
+    observability_mocks: dict[str, Mock],
+) -> None:
+    observability.setup_observability(
+        Settings(
+            _env_file=None, langfuse_public_key="pk-test", langfuse_secret_key="sk-test"
+        )
+    )
+
+    observability_mocks["instrumentor"].return_value.instrument.assert_called_once_with()
+    observability_mocks["disabled"].assert_not_called()
+
+
+def test_repeated_setup_instruments_only_once(
+    observability_mocks: dict[str, Mock],
+) -> None:
+    settings = Settings(
+        _env_file=None, langfuse_public_key="pk-test", langfuse_secret_key="sk-test"
+    )
+
+    observability.setup_observability(settings)
+    observability.setup_observability(settings)
+
+    observability_mocks["instrumentor"].return_value.instrument.assert_called_once_with()
+
+
+def test_disabled_langfuse_disables_sdk_tracing(
+    observability_mocks: dict[str, Mock],
+) -> None:
+    observability.setup_observability(
+        Settings(_env_file=None, langfuse_public_key="", langfuse_secret_key="")
+    )
+
+    observability_mocks["instrumentor"].assert_not_called()
+    observability_mocks["disabled"].assert_called_once_with(True)

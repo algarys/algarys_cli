@@ -1,0 +1,85 @@
+from unittest.mock import Mock
+
+import pytest
+
+from app.core import observability
+from app.core.settings import Settings
+
+
+@pytest.mark.parametrize("public,secret", [("", ""), ("pk-test", ""), ("", "sk-test")])
+def test_missing_keys_disable_langfuse(
+    observability_mocks: dict[str, Mock], public: str, secret: str
+) -> None:
+    settings = Settings(
+        _env_file=None, langfuse_public_key=public, langfuse_secret_key=secret
+    )
+
+    observability.setup_observability(settings)
+
+    observability_mocks["client"].assert_not_called()
+    assert observability.observability_enabled() is False
+
+
+def test_both_keys_create_client_from_settings(
+    observability_mocks: dict[str, Mock], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "different-public")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "different-secret")
+    settings = Settings(
+        _env_file=None,
+        langfuse_public_key="pk-test",
+        langfuse_secret_key="sk-test",
+        langfuse_base_url="https://traces.example.org",
+        langfuse_tracing_environment="homolog",
+        git_sha="abc1234",
+    )
+
+    observability.setup_observability(settings)
+
+    observability_mocks["client"].assert_called_once_with(
+        public_key="pk-test",
+        secret_key="sk-test",
+        base_url="https://traces.example.org",
+        environment="homolog",
+        release="abc1234",
+    )
+    assert observability.observability_enabled() is True
+
+
+def test_repeated_setup_creates_only_one_client(
+    observability_mocks: dict[str, Mock],
+) -> None:
+    settings = Settings(
+        _env_file=None, langfuse_public_key="pk-test", langfuse_secret_key="sk-test"
+    )
+
+    observability.setup_observability(settings)
+    observability.setup_observability(settings)
+
+    observability_mocks["client"].assert_called_once()
+    assert observability.observability_enabled() is True
+
+
+def test_shutdown_flushes_pending_traces(observability_mocks: dict[str, Mock]) -> None:
+    settings = Settings(
+        _env_file=None, langfuse_public_key="pk-test", langfuse_secret_key="sk-test"
+    )
+    observability.setup_observability(settings)
+    observability_mocks["client"].return_value.flush.assert_not_called()
+
+    observability.shutdown_observability()
+
+    observability_mocks["client"].return_value.flush.assert_called_once_with()
+
+
+def test_shutdown_without_client_does_nothing(
+    observability_mocks: dict[str, Mock],
+) -> None:
+    observability.shutdown_observability()
+    observability.setup_observability(
+        Settings(_env_file=None, langfuse_public_key="", langfuse_secret_key="")
+    )
+    observability.shutdown_observability()
+
+    observability_mocks["client"].assert_not_called()
+    observability_mocks["client"].return_value.flush.assert_not_called()
