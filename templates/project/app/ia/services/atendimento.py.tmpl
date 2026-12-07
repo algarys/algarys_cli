@@ -1,0 +1,31 @@
+"""Ponto de entrada do agente de exemplo."""
+<%- if eq .Framework "openai-agents" %>
+
+from agents import Runner
+from langfuse import propagate_attributes
+
+from app.ia.agents.assistente import montar_assistente
+
+
+async def responder(mensagem: str, session_id: str) -> str:
+    with propagate_attributes(session_id=session_id):
+        resultado = await Runner.run(montar_assistente(), mensagem)
+    return str(resultado.final_output)
+<%- else %>
+
+from langchain_core.messages import HumanMessage
+from langfuse import propagate_attributes
+
+from app.core.observability import callbacks
+from app.ia.agents.assistente import montar_grafo, montar_modelo
+
+
+async def responder(mensagem: str, session_id: str) -> str:
+    grafo = montar_grafo(montar_modelo())
+    with propagate_attributes(session_id=session_id):
+        resultado = await grafo.ainvoke(
+            {"messages": [HumanMessage(content=mensagem)]},
+            config={"callbacks": callbacks()},
+        )
+    return str(resultado["messages"][-1].content)
+<%- end %>

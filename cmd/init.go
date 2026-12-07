@@ -1030,6 +1030,7 @@ func readmeAgentes(framework string) string {
 		"| O quê | Onde |\n" +
 		"|---|---|\n" +
 		"| Agente de exemplo | `app/ia/agents/assistente.py` |\n" +
+		"| Ponto de entrada, `responder(mensagem, session_id)`, que agrupa o trace pela sessão | `app/ia/services/atendimento.py` |\n" +
 		"| Tools, uma por arquivo (a de exemplo é `hora_atual`, em `hora.py`) | `app/ia/agents/tools/` |\n" +
 		"| Instruções dos agentes, em Markdown | `app/ia/prompts/` |\n"
 }
