@@ -69,7 +69,11 @@ func TestGeneratedProjectDocumentsLangfuseWithAndWithoutFrontend(t *testing.T) {
 		t.Run(fmt.Sprintf("frontend=%t", frontend), func(t *testing.T) {
 			dest := generateLangfuseProject(t, frontend)
 			adr := strings.ToLower(readLangfuseFile(t, dest, "docs/adr/0004-langfuse-compartilhado-fora-de-producao.md"))
-			for _, term := range []string{"desenvolvimento", "homolog", "compartilhada", "produção", "cliente", "repositório", "langfuse_tracing_environment", "servidor"} {
+			for _, term := range []string{
+				"desenvolvimento e homolog usam a instância compartilhada",
+				"produção usa uma instância própria do cliente",
+				"repositório", "langfuse_tracing_environment", "servidor",
+			} {
 				if !strings.Contains(adr, term) {
 					t.Errorf("ADR deve explicar a separação das instâncias: falta %q", term)
 				}
