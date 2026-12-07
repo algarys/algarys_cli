@@ -1,0 +1,14 @@
+from datetime import datetime, timezone
+
+from app.ia.agents.tools.hora import hora_atual
+
+
+def test_hora_atual_devolve_iso8601_com_fuso() -> None:
+    antes = datetime.now(timezone.utc)
+    resposta = hora_atual()
+    depois = datetime.now(timezone.utc)
+
+    instante = datetime.fromisoformat(resposta)
+    assert instante.tzinfo is not None
+    assert instante.utcoffset() is not None
+    assert antes <= instante <= depois
