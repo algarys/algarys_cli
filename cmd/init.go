@@ -333,6 +333,7 @@ func projectSteps(config ProjectConfig, moduleName string) []initStep {
 			createConfigFiles(config.Name, moduleName, config.Description, config.PythonVersion)
 			data := templates.NewData(config.Name, config.TemFrontend)
 			data.PythonVersion = config.PythonVersion
+			data.Description = config.Description
 			return templates.RenderProject(config.Name, data)
 		}},
 		// Antes do Git, para o uv.lock e o openapi.json entrarem no commit inicial.
@@ -773,97 +774,6 @@ app.include_router(health_router)
 }
 
 func createConfigFiles(projectName, moduleName, description, pythonVersion string) {
-	// pyproject.toml
-	pyproject := fmt.Sprintf(`[project]
-name = "%s"
-version = "0.1.0"
-description = "%s"
-readme = "README.md"
-requires-python = ">=%s"
-dependencies = [
-    "pydantic>=2.0.0",
-    "pydantic-settings>=2.0.0",
-    "httpx>=0.25.0",
-    "fastapi>=0.110.0",
-    "uvicorn[standard]>=0.27.0",
-    "loguru>=0.7.0",
-    "sqlalchemy[asyncio]>=2.0",
-    "asyncpg>=0.31.0",
-    "alembic>=1.16.0",
-]
-
-[project.optional-dependencies]
-ai = [
-    "openai>=1.0.0",
-    "anthropic>=0.18.0",
-    "langchain>=0.1.0",
-    "langsmith>=0.1.0",
-]
-temporal = [
-    "temporalio>=1.4.0",
-]
-dev = [
-    "pytest>=8.0.0",
-    "pytest-cov>=4.1.0",
-    "pytest-asyncio>=0.23.0",
-    "ruff>=0.1.0",
-    "mypy>=1.8.0",
-]
-all = [
-    "%s[ai,temporal,dev]",
-]
-
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
-[tool.hatch.build.targets.wheel]
-packages = ["app"]
-
-[tool.ruff]
-target-version = "py312"
-line-length = 88
-src = ["app", "tests"]
-
-[tool.ruff.lint]
-select = ["E", "F", "I", "N", "W", "UP", "B", "C4", "SIM"]
-
-[tool.ruff.lint.isort]
-known-first-party = ["app"]
-
-[tool.mypy]
-python_version = "%s"
-strict = true
-warn_return_any = true
-warn_unused_ignores = true
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-pythonpath = ["."]
-asyncio_mode = "auto"
-
-[tool.coverage.run]
-concurrency = ["greenlet", "thread"]
-source = ["app", "scripts"]
-omit = [
-    # Sem teste do main: só o deploy_portainer.py entra na cobertura.
-    "scripts/gerar_contrato.py",
-    "scripts/verificar_stack.py",
-    "app/__main__.py",
-    "app/ia/*",
-    "app/shared/contracts/base.py",
-    "app/api/application/interfaces/repository.py",
-    "app/api/domain/entities/base.py",
-]
-
-[tool.coverage.report]
-fail_under = 100
-show_missing = true
-exclude_also = ['if __name__ == "__main__":']
-`, projectName, description, pythonVersion, projectName, pythonVersion)
-
-	os.WriteFile(filepath.Join(projectName, "pyproject.toml"), []byte(pyproject), 0644)
-
 	// .python-version
 	os.WriteFile(filepath.Join(projectName, ".python-version"), []byte(pythonVersion+"\n"), 0644)
 

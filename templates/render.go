@@ -23,6 +23,7 @@ type Data struct {
 	Projeto       string
 	Repositorio   string
 	Registro      string
+	Description   string
 	PythonVersion string
 	TemFrontend   bool
 }
