@@ -35,7 +35,7 @@ class ModeloComTool(Model):
                         )
                     ],
                     usage=Usage(),
-                    referenceable_id=None,
+                    response_id=None,
                 )
             assert self.chamadas == 2
             entrada = kwargs.get("input", args[1] if len(args) > 1 else [])
@@ -61,7 +61,7 @@ class ModeloComTool(Model):
                     )
                 ],
                 usage=Usage(),
-                referenceable_id=None,
+                response_id=None,
             )
 
     async def stream_response(self, *args: Any, **kwargs: Any) -> AsyncIterator[Any]:
