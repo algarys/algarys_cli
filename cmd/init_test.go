@@ -36,7 +36,7 @@ func TestProjectStepsSyncUVAfterFilesAndBeforeInitialCommit(t *testing.T) {
 		return "", nil
 	})
 
-	config := ProjectConfig{Name: projectDir, PythonVersion: "3.12"}
+	config := ProjectConfig{Framework: "openai-agents", Name: projectDir, PythonVersion: "3.12"}
 	for _, step := range projectSteps(config, "meu_projeto") {
 		if err := step.action(); err != nil {
 			t.Fatalf("%s: %v", step.message, err)
@@ -63,7 +63,7 @@ func generatedConfigFile(t *testing.T, name string) string {
 		t.Fatal(err)
 	}
 	if name == "pyproject.toml" {
-		if err := templates.RenderProject(projectDir, templates.NewData("meu-projeto", false)); err != nil {
+		if err := templates.RenderProject(projectDir, templates.NewData("meu-projeto", false, "openai-agents")); err != nil {
 			t.Fatal(err)
 		}
 	} else {
@@ -98,7 +98,7 @@ func TestEnvExampleDatabaseURLMatchesLocalCompose(t *testing.T) {
 	replaceCommandRunner(t, func(dir, stdin, name string, args ...string) (string, error) {
 		return "", nil
 	})
-	for _, step := range projectSteps(ProjectConfig{Name: projectDir, PythonVersion: "3.12"}, "meu_projeto") {
+	for _, step := range projectSteps(ProjectConfig{Framework: "openai-agents", Name: projectDir, PythonVersion: "3.12"}, "meu_projeto") {
 		if err := step.action(); err != nil {
 			t.Fatalf("%s: %v", step.message, err)
 		}
@@ -167,6 +167,7 @@ func TestProjectStepsPreserveDescriptionAndPythonVersionInPyproject(t *testing.T
 		return "", nil
 	})
 	config := ProjectConfig{
+		Framework:     "openai-agents",
 		Name:          projectDir,
 		Description:   "Projeto de teste com descrição personalizada",
 		PythonVersion: "3.11",
@@ -208,7 +209,7 @@ func TestProjectStepsBuildImageWithChosenPythonVersion(t *testing.T) {
 		return "", nil
 	})
 
-	config := ProjectConfig{Name: projectDir, PythonVersion: "3.11"}
+	config := ProjectConfig{Framework: "openai-agents", Name: projectDir, PythonVersion: "3.11"}
 	for _, step := range projectSteps(config, "meu_projeto") {
 		if err := step.action(); err != nil {
 			t.Fatalf("%s: %v", step.message, err)
@@ -276,7 +277,7 @@ func TestProjectStepsWithFrontendGenerateLockAndTypesBeforeInitialCommit(t *test
 		return "", nil
 	})
 
-	config := ProjectConfig{Name: projectDir, PythonVersion: "3.12", TemFrontend: true}
+	config := ProjectConfig{Framework: "openai-agents", Name: projectDir, PythonVersion: "3.12", TemFrontend: true}
 	for _, step := range projectSteps(config, "meu_projeto") {
 		if err := step.action(); err != nil {
 			t.Fatalf("%s: %v", step.message, err)

@@ -17,7 +17,7 @@ func generateLangfuseProject(t *testing.T, frontend bool) string {
 	replaceCommandRunner(t, func(dir, stdin, name string, args ...string) (string, error) {
 		return "", nil
 	})
-	for _, step := range projectSteps(ProjectConfig{Name: dest, PythonVersion: "3.12", TemFrontend: frontend}, "projeto") {
+	for _, step := range projectSteps(ProjectConfig{Name: dest, PythonVersion: "3.12", TemFrontend: frontend, Framework: "openai-agents"}, "projeto") {
 		if err := step.action(); err != nil {
 			t.Fatalf("%s: %v", step.message, err)
 		}

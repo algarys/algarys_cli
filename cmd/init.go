@@ -21,6 +21,7 @@ type ProjectConfig struct {
 	Description   string
 	PythonVersion string
 	TemFrontend   bool
+	Framework     string
 	CreateGitHub  bool
 	GitHubOrg     string
 }
@@ -58,9 +59,7 @@ func runInit(cmd *cobra.Command, args []string) {
 	fmt.Println(subtitle)
 	fmt.Println()
 
-	config := ProjectConfig{
-		GitHubOrg: "algarys",
-	}
+	config := initialProjectConfig()
 
 	// Tema customizado para o formulário
 	theme := huh.ThemeBase()
@@ -87,12 +86,14 @@ func runInit(cmd *cobra.Command, args []string) {
 
 			huh.NewSelect[string]().
 				Title("🐍 Versão do Python").
-				Options(
-					huh.NewOption("Python 3.12 (Recomendado)", "3.12"),
-					huh.NewOption("Python 3.11", "3.11"),
-					huh.NewOption("Python 3.10", "3.10"),
-				).
+				Options(pythonVersionOptions()...).
 				Value(&config.PythonVersion),
+
+			// Value antes de Options: no huh v0.3.0 o cursor parte do valor atual.
+			huh.NewSelect[string]().
+				Title("🤖 Framework de agentes").
+				Value(&config.Framework).
+				Options(frameworkOptions()...),
 
 			huh.NewConfirm().
 				Title("🖥️  O projeto tem frontend?").
@@ -317,6 +318,24 @@ func runSteps(steps []initStep, run func(initStep) error) error {
 	return nil
 }
 
+func initialProjectConfig() ProjectConfig {
+	return ProjectConfig{GitHubOrg: "algarys", Framework: "openai-agents"}
+}
+
+func pythonVersionOptions() []huh.Option[string] {
+	return []huh.Option[string]{
+		huh.NewOption("Python 3.12 (Recomendado)", "3.12"),
+		huh.NewOption("Python 3.11", "3.11"),
+	}
+}
+
+func frameworkOptions() []huh.Option[string] {
+	return []huh.Option[string]{
+		huh.NewOption("OpenAI Agents SDK", "openai-agents"),
+		huh.NewOption("LangGraph", "langgraph"),
+	}
+}
+
 type initStep struct {
 	icon    string
 	message string
@@ -331,7 +350,7 @@ func projectSteps(config ProjectConfig, moduleName string) []initStep {
 		}},
 		{ui.IconFile, "Gerando arquivos de configuração", func() error {
 			createConfigFiles(config.Name, moduleName, config.Description, config.PythonVersion)
-			data := templates.NewData(config.Name, config.TemFrontend)
+			data := templates.NewData(config.Name, config.TemFrontend, config.Framework)
 			data.PythonVersion = config.PythonVersion
 			data.Description = config.Description
 			return templates.RenderProject(config.Name, data)

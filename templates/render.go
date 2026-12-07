@@ -30,7 +30,11 @@ type Data struct {
 	PythonVersion   string
 	TemFrontend     bool
 	LangfuseBaseURL string
+	Framework       string
 }
+
+// frameworks são os valores aceitos em Data.Framework.
+var frameworks = map[string]bool{"openai-agents": true, "langgraph": true}
 
 func temFrontend(d Data) bool { return d.TemFrontend }
 
@@ -40,7 +44,7 @@ var conditionalPaths = map[string]func(Data) bool{
 	"docs/adr/0002-duas-imagens-uma-unidade-de-deploy.md": temFrontend,
 }
 
-func NewData(projeto string, temFrontend bool) Data {
+func NewData(projeto string, temFrontend bool, framework string) Data {
 	repositorio := "algarys_" + projeto
 	return Data{
 		Projeto:         projeto,
@@ -49,6 +53,7 @@ func NewData(projeto string, temFrontend bool) Data {
 		PythonVersion:   "3.12",
 		TemFrontend:     temFrontend,
 		LangfuseBaseURL: LangfuseBaseURL,
+		Framework:       framework,
 	}
 }
 
