@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from unittest.mock import AsyncMock, Mock
 
@@ -43,3 +43,30 @@ def test_responder_devolve_texto_dentro_da_sessao(
     )
     assert mensagem == "oi"
     assert sessoes == []
+
+
+def test_responder_sem_langfuse_nao_cria_cliente(
+    executar_python_isolado: Callable[[str], None],
+) -> None:
+    executar_python_isolado(
+        "import asyncio\n"
+        "from unittest.mock import AsyncMock, Mock, patch\n"
+        "import langfuse\n"
+        "with patch.object(langfuse.Langfuse, '__init__', "
+        "side_effect=AssertionError('cliente proibido')) as criar_cliente:\n"
+        "    from app.core import observability\n"
+        "    from app.core.settings import Settings\n"
+        "    from app.ia.services import atendimento\n"
+        "    observability.setup_observability(Settings(_env_file=None))\n"
+        "    assert not observability.observability_enabled()\n"
+        "    assert atendimento.propagate_attributes is "
+        "langfuse.propagate_attributes\n"
+        "    agente = object()\n"
+        "    executar = AsyncMock(return_value=Mock(final_output='olá'))\n"
+        "    with patch.object(atendimento, 'montar_assistente', "
+        "return_value=agente), patch.object(atendimento.Runner, 'run', executar):\n"
+        "        assert asyncio.run(atendimento.responder('oi', 's-1')) == 'olá'\n"
+        "    executar.assert_awaited_once()\n"
+        "    observability.shutdown_observability()\n"
+        "    criar_cliente.assert_not_called()\n"
+    )
