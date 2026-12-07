@@ -1,0 +1,45 @@
+import asyncio
+from collections.abc import Iterator
+from contextlib import contextmanager
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+
+from app.ia.services import atendimento
+
+
+def test_responder_devolve_texto_dentro_da_sessao(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sessoes: list[str] = []
+    agente = object()
+
+    @contextmanager
+    def propagar(*, session_id: str) -> Iterator[None]:
+        sessoes.append(session_id)
+        try:
+            yield
+        finally:
+            sessoes.pop()
+
+    async def executar(*args: object, **kwargs: object) -> Mock:
+        assert sessoes == ["s-1"]
+        return Mock(final_output="olá")
+
+    montar = Mock(return_value=agente)
+    run = AsyncMock(side_effect=executar)
+    monkeypatch.setattr("langfuse.propagate_attributes", propagar)
+    monkeypatch.setattr(atendimento, "propagate_attributes", propagar, raising=False)
+    monkeypatch.setattr(atendimento, "montar_assistente", montar)
+    monkeypatch.setattr(atendimento.Runner, "run", run)
+
+    assert asyncio.run(atendimento.responder("oi", "s-1")) == "olá"
+    montar.assert_called_once_with()
+    run.assert_awaited_once()
+    argumentos = run.call_args
+    assert argumentos.args[0] is agente
+    mensagem = (
+        argumentos.args[1] if len(argumentos.args) > 1 else argumentos.kwargs["input"]
+    )
+    assert mensagem == "oi"
+    assert sessoes == []

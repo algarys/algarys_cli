@@ -1,0 +1,116 @@
+from collections.abc import AsyncIterator, Callable
+from typing import Any
+
+import pytest
+from agents import Model, ModelResponse, Usage
+from agents.tracing import generation_span
+from openai.types.responses import (
+    ResponseFunctionToolCall,
+    ResponseOutputMessage,
+    ResponseOutputText,
+)
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+from app.core import observability
+from app.core.settings import Settings
+from app.ia.agents import assistente
+from app.ia.services import atendimento
+
+
+class ModeloComTool(Model):
+    def __init__(self) -> None:
+        self.chamadas = 0
+
+    async def get_response(self, *args: Any, **kwargs: Any) -> ModelResponse:
+        self.chamadas += 1
+        with generation_span(model="modelo-falso"):
+            if self.chamadas == 1:
+                return ModelResponse(
+                    output=[
+                        ResponseFunctionToolCall(
+                            type="function_call",
+                            name="hora_atual",
+                            arguments="{}",
+                            call_id="hora-1",
+                        )
+                    ],
+                    usage=Usage(),
+                    referenceable_id=None,
+                )
+            assert self.chamadas == 2
+            entrada = kwargs.get("input", args[1] if len(args) > 1 else [])
+            assert any(
+                isinstance(item, dict)
+                and item.get("type") == "function_call_output"
+                and item.get("call_id") == "hora-1"
+                and item.get("output")
+                for item in entrada
+            )
+            return ModelResponse(
+                output=[
+                    ResponseOutputMessage(
+                        id="resposta-1",
+                        type="message",
+                        role="assistant",
+                        status="completed",
+                        content=[
+                            ResponseOutputText(
+                                type="output_text", text="pronto", annotations=[]
+                            )
+                        ],
+                    )
+                ],
+                usage=Usage(),
+                referenceable_id=None,
+            )
+
+    async def stream_response(self, *args: Any, **kwargs: Any) -> AsyncIterator[Any]:
+        raise AssertionError("O teste usa a execução sem streaming")
+        yield None
+
+
+async def executar_trace() -> None:
+    exporter = InMemorySpanExporter()
+    settings = Settings(
+        _env_file=None,
+        openai_api_key="",
+        langfuse_public_key="pk-test-trace",
+        langfuse_secret_key="sk-test-trace",
+        langfuse_base_url="http://127.0.0.1:1",
+    )
+    observability.setup_observability(settings, span_exporter=exporter)
+    try:
+        agente = assistente.montar_assistente()
+        modelo = ModeloComTool()
+        agente.model = modelo
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            monkeypatch.setattr(atendimento, "montar_assistente", lambda: agente)
+            assert await atendimento.responder("que horas são?", "s-1") == "pronto"
+        observability.shutdown_observability()
+        spans = exporter.get_finished_spans()
+        assert modelo.chamadas == 2
+        assert any(
+            (span.attributes or {}).get("openinference.span.kind") == "LLM"
+            or (span.attributes or {}).get("langfuse.observation.type") == "generation"
+            for span in spans
+        ), [(span.name, span.attributes) for span in spans]
+        assert any(
+            (
+                (span.attributes or {}).get("openinference.span.kind") == "TOOL"
+                or (span.attributes or {}).get("langfuse.observation.type") == "tool"
+            )
+            and "hora_atual" in str((span.name, span.attributes))
+            for span in spans
+        ), [(span.name, span.attributes) for span in spans]
+    finally:
+        observability.shutdown_observability()
+
+
+def test_execucao_exporta_spans_de_modelo_e_tool(
+    executar_python_isolado: Callable[[str], None],
+) -> None:
+    executar_python_isolado(
+        "import asyncio\n"
+        "from tests.unit.ia.test_trace_openai_agents import executar_trace\n"
+        "asyncio.run(executar_trace())\n"
+    )

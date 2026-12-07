@@ -1,0 +1,53 @@
+import asyncio
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+from langchain_core.messages import AIMessage, HumanMessage
+
+from app.ia.services import atendimento
+
+
+def test_responder_devolve_texto_dentro_da_sessao(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sessoes: list[str] = []
+    handlers = [Mock()]
+    modelo = object()
+
+    @contextmanager
+    def propagar(*, session_id: str) -> Iterator[None]:
+        sessoes.append(session_id)
+        try:
+            yield
+        finally:
+            sessoes.pop()
+
+    async def executar(
+        entrada: dict[str, Any], config: dict[str, Any]
+    ) -> dict[str, list[AIMessage]]:
+        assert sessoes == ["s-1"]
+        mensagem = entrada["messages"][-1]
+        if isinstance(mensagem, HumanMessage):
+            assert mensagem.content == "oi"
+        else:
+            assert mensagem == ("user", "oi")
+        assert config["callbacks"] is handlers
+        return {"messages": [AIMessage(content="olá")]}
+
+    grafo = Mock(ainvoke=AsyncMock(side_effect=executar))
+    montar_modelo = Mock(return_value=modelo)
+    montar_grafo = Mock(return_value=grafo)
+    monkeypatch.setattr("langfuse.propagate_attributes", propagar)
+    monkeypatch.setattr(atendimento, "propagate_attributes", propagar, raising=False)
+    monkeypatch.setattr(atendimento, "montar_modelo", montar_modelo)
+    monkeypatch.setattr(atendimento, "montar_grafo", montar_grafo)
+    monkeypatch.setattr(atendimento, "callbacks", lambda: handlers)
+
+    assert asyncio.run(atendimento.responder("oi", "s-1")) == "olá"
+    montar_modelo.assert_called_once_with()
+    montar_grafo.assert_called_once_with(modelo)
+    grafo.ainvoke.assert_awaited_once()
+    assert sessoes == []

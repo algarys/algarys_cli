@@ -1,0 +1,38 @@
+import os
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+
+@pytest.fixture
+def executar_python_isolado(tmp_path: Path) -> Callable[[str], None]:
+    def executar(codigo: str) -> None:
+        ambiente = {
+            nome: valor
+            for nome, valor in os.environ.items()
+            if not nome.startswith(("LANGFUSE_", "OPENAI_", "ANTHROPIC_", "OTEL_"))
+        }
+        ambiente["PYTHONPATH"] = str(Path(__file__).resolve().parents[3])
+        protegido = (
+            "from unittest.mock import patch\n"
+            "with patch('socket.socket.connect', "
+            "side_effect=AssertionError('rede proibida')), "
+            "patch('socket.socket.connect_ex', "
+            "side_effect=AssertionError('rede proibida')):\n"
+            f"    exec({codigo!r})\n"
+        )
+        resultado = subprocess.run(
+            [sys.executable, "-c", protegido],
+            cwd=tmp_path,
+            env=ambiente,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        assert resultado.returncode == 0, resultado.stdout + resultado.stderr
+
+    return executar

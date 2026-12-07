@@ -1,0 +1,68 @@
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
+from langchain_core.messages import AIMessage
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+from app.core import observability
+from app.core.settings import Settings
+from app.ia.services import atendimento
+
+
+class ModeloComTool(FakeMessagesListChatModel):
+    def bind_tools(self, *args: Any, **kwargs: Any) -> "ModeloComTool":
+        return self
+
+
+async def executar_trace() -> None:
+    exporter = InMemorySpanExporter()
+    settings = Settings(
+        _env_file=None,
+        openai_api_key="",
+        langfuse_public_key="pk-test-trace",
+        langfuse_secret_key="sk-test-trace",
+        langfuse_base_url="http://127.0.0.1:1",
+    )
+    modelo = ModeloComTool(
+        responses=[
+            AIMessage(
+                content="",
+                tool_calls=[{"name": "hora_atual", "args": {}, "id": "hora-1"}],
+            ),
+            AIMessage(content="pronto"),
+        ]
+    )
+    observability.setup_observability(settings, span_exporter=exporter)
+    try:
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            monkeypatch.setattr(atendimento, "montar_modelo", lambda: modelo)
+            assert await atendimento.responder("que horas são?", "s-1") == "pronto"
+        observability.shutdown_observability()
+        spans = exporter.get_finished_spans()
+        assert any(
+            (span.attributes or {}).get("langfuse.observation.type") == "generation"
+            or (span.attributes or {}).get("openinference.span.kind") == "LLM"
+            for span in spans
+        ), [(span.name, span.attributes) for span in spans]
+        assert any(
+            (
+                (span.attributes or {}).get("langfuse.observation.type") == "tool"
+                or (span.attributes or {}).get("openinference.span.kind") == "TOOL"
+            )
+            and "hora_atual" in str((span.name, span.attributes))
+            for span in spans
+        ), [(span.name, span.attributes) for span in spans]
+    finally:
+        observability.shutdown_observability()
+
+
+def test_execucao_exporta_spans_de_modelo_e_tool(
+    executar_python_isolado: Callable[[str], None],
+) -> None:
+    executar_python_isolado(
+        "import asyncio\n"
+        "from tests.unit.ia.test_trace_langgraph import executar_trace\n"
+        "asyncio.run(executar_trace())\n"
+    )
