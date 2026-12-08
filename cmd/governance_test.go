@@ -277,7 +277,7 @@ func TestGeneratedReadmeDocumentsBranchFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	createConfigFiles(projectDir, "meu_projeto", "Descrição", "3.12")
+	createConfigFiles(projectDir, "meu_projeto", "Descrição", "3.12", "openai-agents")
 	readme, err := os.ReadFile(filepath.Join(projectDir, "README.md"))
 	if err != nil {
 		t.Fatal(err)

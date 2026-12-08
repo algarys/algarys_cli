@@ -349,7 +349,7 @@ func projectSteps(config ProjectConfig, moduleName string) []initStep {
 			return nil
 		}},
 		{ui.IconFile, "Gerando arquivos de configuração", func() error {
-			createConfigFiles(config.Name, moduleName, config.Description, config.PythonVersion)
+			createConfigFiles(config.Name, moduleName, config.Description, config.PythonVersion, config.Framework)
 			data := templates.NewData(config.Name, config.TemFrontend, config.Framework)
 			data.PythonVersion = config.PythonVersion
 			data.Description = config.Description
@@ -676,50 +676,6 @@ def setup_logging() -> None:
 `
 	os.WriteFile(filepath.Join(basePath, "core", "logging.py"), []byte(loggingSetup), 0644)
 
-	agentExample := `"""Base para agentes de IA."""
-
-from abc import ABC, abstractmethod
-from typing import Any
-
-
-class BaseAgent(ABC):
-    def __init__(self, name: str, model: str = "gpt-4o"):
-        self.name = name
-        self.model = model
-
-    @abstractmethod
-    async def run(self, input: str, **kwargs: Any) -> Any: ...
-
-    @abstractmethod
-    def get_tools(self) -> list[Any]: ...
-`
-	os.WriteFile(filepath.Join(basePath, "ia", "agents", "base.py"), []byte(agentExample), 0644)
-
-	toolExample := `"""Base para ferramentas de agentes."""
-
-from abc import ABC, abstractmethod
-from typing import Any
-
-
-class BaseTool(ABC):
-    name: str
-    description: str
-
-    @abstractmethod
-    async def execute(self, **kwargs: Any) -> Any: ...
-
-    @abstractmethod
-    def get_parameters(self) -> dict[str, Any]: ...
-
-    def to_openai_function(self) -> dict[str, Any]:
-        return {
-            "name": self.name,
-            "description": self.description,
-            "parameters": self.get_parameters(),
-        }
-`
-	os.WriteFile(filepath.Join(basePath, "ia", "agents", "tools", "_shared", "base.py"), []byte(toolExample), 0644)
-
 	contractExample := `"""Contratos de mensagens entre serviços."""
 
 from typing import Any, Protocol, runtime_checkable
@@ -795,16 +751,11 @@ app.include_router(health_router)
 `, projectName)
 	os.WriteFile(filepath.Join(basePath, "api", "presentation", "http", "app.py"), []byte(httpApp), 0644)
 
-	// .gitkeep em pastas de artefatos não-Python
-	for _, dir := range []string{
-		filepath.Join(basePath, "ia", "prompts"),
-		filepath.Join(basePath, "api", "infrastructure", "storage"),
-	} {
-		os.WriteFile(filepath.Join(dir, ".gitkeep"), []byte(""), 0644)
-	}
+	// .gitkeep em pasta de artefatos não-Python
+	os.WriteFile(filepath.Join(basePath, "api", "infrastructure", "storage", ".gitkeep"), []byte(""), 0644)
 }
 
-func createConfigFiles(projectName, moduleName, description, pythonVersion string) {
+func createConfigFiles(projectName, moduleName, description, pythonVersion, framework string) {
 	// .python-version
 	os.WriteFile(filepath.Join(projectName, ".python-version"), []byte(pythonVersion+"\n"), 0644)
 
@@ -930,6 +881,7 @@ feature/* → dev → main
 
 %s
 %s
+%s
 ## Estrutura do Projeto
 
 `+"```"+`
@@ -1021,7 +973,7 @@ uv run mypy app/
 ---
 
 Criado com [Algarys CLI](https://github.com/algarys/algarys_cli)
-`, projectName, description, readmePipeline, readmeObservabilidade, pythonVersion)
+`, projectName, description, readmePipeline, readmeObservabilidade, readmeAgentes(framework), pythonVersion)
 
 	os.WriteFile(filepath.Join(projectName, "README.md"), []byte(readme), 0644)
 }
@@ -1066,3 +1018,18 @@ const readmeObservabilidade = "## Observabilidade\n\n" +
 	"2. Preencher `LANGFUSE_PUBLIC_KEY` e `LANGFUSE_SECRET_KEY` no `.env` e nas variáveis da stack de homolog.\n" +
 	"3. Em produção, criar o projeto e as chaves na instância do cliente e preencher as quatro variáveis na stack de produção, " +
 	"inclusive `LANGFUSE_BASE_URL`.\n"
+
+func readmeAgentes(framework string) string {
+	nome, entrada := "OpenAI Agents SDK", "`montar_assistente()` monta o agente"
+	if framework == "langgraph" {
+		nome, entrada = "LangGraph", "`montar_modelo()` monta o modelo e `montar_grafo()` o grafo"
+	}
+	return "## Agentes\n\n" +
+		fmt.Sprintf("O agente de exemplo usa o **%s**. Em `app/ia/agents/assistente.py`, %s, ", nome, entrada) +
+		"com o modelo de `IA_MODEL` e a chave de `OPENAI_API_KEY` lidos de `Settings` na chamada, nunca na importação.\n\n" +
+		"| O quê | Onde |\n" +
+		"|---|---|\n" +
+		"| Agente de exemplo | `app/ia/agents/assistente.py` |\n" +
+		"| Tools, uma por arquivo (a de exemplo é `hora_atual`, em `hora.py`) | `app/ia/agents/tools/` |\n" +
+		"| Instruções dos agentes, em Markdown | `app/ia/prompts/` |\n"
+}
