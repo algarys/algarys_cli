@@ -472,3 +472,20 @@ func TestRenderProjectGeneratesLocalCompose(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderProjectGeneratesPlanejamentoTecnico(t *testing.T) {
+	plano := readFile(t, filepath.Join(renderDefault(t), "docs", "planejamento-tecnico.md"))
+
+	assertContains(t, "planejamento-tecnico.md", plano,
+		"# Planejamento técnico — meu-projeto",
+		"| Projeto | meu-projeto |",
+		"ARCHITECTURE_PLANNING.md",
+		"## 11. Revisão",
+		"| Serviço | Para quê | Conta de quem |",
+		"Se falhar",
+		"```mermaid",
+	)
+	if strings.Contains(plano, "<%") {
+		t.Error("planejamento-tecnico.md ficou com delimitador de template")
+	}
+}
