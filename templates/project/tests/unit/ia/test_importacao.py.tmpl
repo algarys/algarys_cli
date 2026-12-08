@@ -1,0 +1,12 @@
+from collections.abc import Callable
+
+
+def test_modulos_importam_sem_chaves(
+    executar_python_isolado: Callable[[str], None],
+) -> None:
+    executar_python_isolado(
+        "from unittest.mock import patch\n"
+        "with patch('socket.socket.connect', side_effect=AssertionError('rede')):\n"
+        "    import app.ia.agents.assistente\n"
+        "    import app.ia.services.atendimento\n"
+    )

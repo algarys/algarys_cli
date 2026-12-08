@@ -1,0 +1,72 @@
+import asyncio
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+
+from app.ia.services import atendimento
+
+
+def test_responder_devolve_texto_dentro_da_sessao(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sessoes: list[str] = []
+    agente = object()
+
+    @contextmanager
+    def propagar(*, session_id: str) -> Iterator[None]:
+        sessoes.append(session_id)
+        try:
+            yield
+        finally:
+            sessoes.pop()
+
+    async def executar(*args: object, **kwargs: object) -> Mock:
+        assert sessoes == ["s-1"]
+        return Mock(final_output="olá")
+
+    montar = Mock(return_value=agente)
+    run = AsyncMock(side_effect=executar)
+    monkeypatch.setattr("langfuse.propagate_attributes", propagar)
+    monkeypatch.setattr(atendimento, "propagate_attributes", propagar, raising=False)
+    monkeypatch.setattr(atendimento, "montar_assistente", montar)
+    monkeypatch.setattr(atendimento.Runner, "run", run)
+
+    assert asyncio.run(atendimento.responder("oi", "s-1")) == "olá"
+    montar.assert_called_once_with()
+    run.assert_awaited_once()
+    argumentos = run.call_args
+    assert argumentos.args[0] is agente
+    mensagem = (
+        argumentos.args[1] if len(argumentos.args) > 1 else argumentos.kwargs["input"]
+    )
+    assert mensagem == "oi"
+    assert sessoes == []
+
+
+def test_responder_sem_langfuse_nao_cria_cliente(
+    executar_python_isolado: Callable[[str], None],
+) -> None:
+    executar_python_isolado(
+        "import asyncio\n"
+        "from unittest.mock import AsyncMock, Mock, patch\n"
+        "import langfuse\n"
+        "with patch.object(langfuse.Langfuse, '__init__', "
+        "side_effect=AssertionError('cliente proibido')) as criar_cliente:\n"
+        "    from app.core import observability\n"
+        "    from app.core.settings import Settings\n"
+        "    from app.ia.services import atendimento\n"
+        "    observability.setup_observability(Settings(_env_file=None))\n"
+        "    assert not observability.observability_enabled()\n"
+        "    assert atendimento.propagate_attributes is "
+        "langfuse.propagate_attributes\n"
+        "    agente = object()\n"
+        "    executar = AsyncMock(return_value=Mock(final_output='olá'))\n"
+        "    with patch.object(atendimento, 'montar_assistente', "
+        "return_value=agente), patch.object(atendimento.Runner, 'run', executar):\n"
+        "        assert asyncio.run(atendimento.responder('oi', 's-1')) == 'olá'\n"
+        "    executar.assert_awaited_once()\n"
+        "    observability.shutdown_observability()\n"
+        "    criar_cliente.assert_not_called()\n"
+    )

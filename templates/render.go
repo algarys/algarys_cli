@@ -48,6 +48,10 @@ var conditionalPaths = map[string]func(Data) bool{
 	"docs/adr/0002-duas-imagens-uma-unidade-de-deploy.md": temFrontend,
 	"tests/unit/core/test_observability_openai_agents.py": usaOpenAIAgents,
 	"tests/unit/core/test_observability_langgraph.py":     usaLangGraph,
+	"tests/unit/ia/test_atendimento_openai_agents.py":     usaOpenAIAgents,
+	"tests/unit/ia/test_atendimento_langgraph.py":         usaLangGraph,
+	"tests/unit/ia/test_trace_openai_agents.py":           usaOpenAIAgents,
+	"tests/unit/ia/test_trace_langgraph.py":               usaLangGraph,
 }
 
 func NewData(projeto string, temFrontend bool, framework string) Data {
