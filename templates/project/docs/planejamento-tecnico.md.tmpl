@@ -1,0 +1,288 @@
+# Planejamento técnico — <% .Projeto %>
+
+<!--
+Gerado pelo algarys init a partir do padrão de Planejamento Técnico da Algarys:
+https://github.com/algarys/algarys_documentation/blob/main/ARCHITECTURE_PLANNING.md
+Apague os comentários e os exemplos ao preencher. Seção condicional que não se aplica: escreva "Não se aplica" e o porquê em uma linha.
+-->
+
+## 1. Cabeçalho
+
+| Campo | |
+|-------|-|
+| Projeto | <% .Projeto %> |
+| Dev(s) | |
+| PO | |
+| Data | dd/mm/aaaa |
+| PRD | <link> |
+| Card | <link do ClickUp> |
+| Horas vendidas | |
+| Status | `rascunho` · `em revisão` · `aprovado` · `aprovado com ajustes` · `volta` |
+
+## 2. Contexto de negócio
+
+<!-- Nas suas palavras, sem copiar o PRD. No máximo meia página. -->
+
+- **O que o cliente quer:**
+- **Quem usa:**
+- **O que é sucesso:**
+- **Fora do escopo:**
+- **O que acontece se der errado:** <!-- paciente sem atendimento, lead perdido, dado vazado... -->
+
+## 3. Visão da solução
+
+### Contêineres
+
+<!-- Um quadro para cada peça que roda separada (front, back, worker). Dentro do quadro, os módulos principais
+     e o que cada um faz, de 3 a 6 por quadro: nada de classe nem função. Banco, fila e serviços externos
+     ficam fora dos quadros. As setas ligam módulo a módulo, na ordem em que a coisa acontece.
+     Para o desenho ficar legível: de cima para baixo (TB), sem "direction" dentro dos quadros (o Mermaid
+     ignora quando há seta saindo do quadro), quem usa no topo e dados embaixo, resposta de volta tracejada,
+     externos em cinza e dados em laranja. -->
+
+```mermaid
+flowchart TB
+  U([Paciente no WhatsApp])
+  OP([Atendente])
+  TW[Twilio]
+
+  subgraph FE["Painel · React"]
+    FE1[Tela de conversas]
+    FE2[Assumir atendimento]
+  end
+
+  subgraph API["Backend · FastAPI"]
+    A1[Webhook do Twilio<br/>valida a assinatura]
+    A2[Rotas do painel<br/>login e conversas]
+    A3[Publica na fila]
+  end
+
+  subgraph WK["Worker · Python"]
+    W1[Junta mensagens<br/>debounce de 10s]
+    W2[Transcreve áudio]
+    W3[Agente + tools<br/>agenda e consulta]
+  end
+
+  Q[[RabbitMQ]]
+  PG[(Postgres)]
+  OAI[OpenAI]
+
+  U --> TW --> A1 --> A3 --> Q --> W1 --> W2 --> W3
+  OP --> FE1 --> A2
+  FE2 --> A2
+  A2 --> PG
+  W3 --> PG
+  W3 --> OAI
+  W3 -.->|resposta| TW
+
+  classDef ext fill:#eef1f5,stroke:#8a94a6,color:#333
+  classDef dado fill:#fff4e0,stroke:#c99a3c,color:#333
+  class U,OP,TW,OAI ext
+  class Q,PG dado
+```
+
+### Fluxos de exceção
+
+<!-- O caminho feliz já está no diagrama de contêineres. Aqui vão 1 ou 2 falhas da coluna "Se falhar" (seção 4)
+     que não cabem numa frase: envolvem mais de duas peças, deixam estado pela metade, duplicam ou passam ao humano.
+     Uma por diagrama.
+     Mostre o que o sistema faz em cada caso (repete, descarta, avisa, passa ao humano) e o que o usuário vê.
+     Use alt/else para os desvios e mantenha só os participantes que entram na falha. -->
+
+**Exceção 1: o Twilio reenvia o mesmo webhook**
+
+```mermaid
+sequenceDiagram
+  participant T as Twilio
+  participant A as Backend
+  participant PG as Postgres
+  participant Q as RabbitMQ
+  T->>A: webhook (MessageSid)
+  A->>PG: grava a mensagem (twilio_sid único)
+  alt mensagem nova
+    A->>Q: publica na fila
+    A-->>T: 200
+  else twilio_sid já existe
+    A-->>T: 200, sem publicar de novo
+  end
+```
+
+**Exceção 2: a OpenAI não responde**
+
+```mermaid
+sequenceDiagram
+  participant W as Worker
+  participant O as OpenAI
+  participant PG as Postgres
+  participant T as Twilio
+  W->>O: gera resposta (timeout de 20s)
+  alt responde em até 2 tentativas
+    O-->>W: resposta
+    W->>T: envia ao paciente
+  else falha nas 2 tentativas
+    W->>T: mensagem padrão: "já vamos te responder"
+    W->>PG: marca a conversa para o atendente
+  end
+```
+
+### Fluxo do agente *(se tem IA)*
+
+<!-- O que a IA decide, que tool chama, quando passa ao humano e quando volta a atender. -->
+
+```mermaid
+flowchart TD
+  M[Mensagem] --> T{Triagem}
+  T -->|agendar| A[tool: buscar_horarios] --> C[tool: agendar]
+  T -->|fora do escopo| R[Resposta padrão]
+  T -->|precisa de humano| H[Passa ao humano]
+  H -->|humano encerra| V[IA volta a atender]
+```
+
+## 4. Integrações
+
+<!-- "Testado" = chamado de verdade, com credencial real. Não testado: vira risco na seção 7, com spike.
+     "Se falhar": numa frase, o que o sistema faz e o que o usuário vê. Ex.: "tenta 2x; manda mensagem padrão
+     e passa a conversa ao atendente". A que não couber numa frase vira diagrama em Fluxos de exceção (seção 3). -->
+
+| Serviço | Para quê | Conta de quem | Como cobra | O que faz o custo subir | Se falhar | Testado? | Spike (h) |
+|---------|----------|---------------|------------|-------------------------|-----------|----------|-----------|
+| | | Algarys / cliente | por mensagem, token, minuto, plano fixo | | | sim / não | |
+
+## 5. Dados
+
+| Entidade | Onde fica | Por quanto tempo |
+|----------|-----------|------------------|
+| | Postgres / S3 / vector store | |
+
+- **Dado sensível:** <!-- Tem dado de saúde, CPF ou áudio? Onde fica e por quanto tempo. Se não tem, "Não". -->
+
+### Estados *(se há entidade com status)*
+
+```mermaid
+stateDiagram-v2
+  [*] --> Novo
+  Novo --> EmAtendimento
+  EmAtendimento --> Concluido
+  EmAtendimento --> Perdido
+```
+
+### Entidade-relacionamento *(se o projeto cria modelo de dados próprio — só as entidades centrais)*
+
+<!-- Só as entidades centrais do negócio, de 4 a 8. Tabela de log, auditoria e associação técnica ficam fora.
+     Em cada entidade, só a chave (PK/FK/UK) e os campos que carregam regra: status, campo único, dado sensível.
+     Leitura da cardinalidade: || exatamente um · o| zero ou um · |{ um ou mais · o{ zero ou mais. -->
+
+```mermaid
+erDiagram
+  CLINICA ||--o{ ATENDENTE : "emprega"
+  CLINICA ||--o{ PACIENTE : "atende"
+  PACIENTE ||--o{ CONVERSA : "abre"
+  CONVERSA ||--|{ MENSAGEM : "contém"
+  ATENDENTE |o--o{ CONVERSA : "assume"
+  PACIENTE ||--o{ AGENDAMENTO : "marca"
+  CONVERSA |o--o| AGENDAMENTO : "gera"
+
+  CLINICA {
+    uuid id PK
+    string nome
+  }
+  ATENDENTE {
+    uuid id PK
+    uuid clinica_id FK
+    string email UK
+  }
+  PACIENTE {
+    uuid id PK
+    uuid clinica_id FK
+    string telefone UK "por clínica; dado sensível"
+    string nome "dado sensível"
+  }
+  CONVERSA {
+    uuid id PK
+    uuid paciente_id FK
+    uuid atendente_id FK "nulo enquanto a IA atende"
+    string status "ver o diagrama de estados"
+  }
+  MENSAGEM {
+    uuid id PK
+    uuid conversa_id FK
+    string origem "paciente, ia ou atendente"
+    string twilio_sid UK "evita processar o webhook duas vezes"
+  }
+  AGENDAMENTO {
+    uuid id PK
+    uuid paciente_id FK
+    uuid conversa_id FK "nulo se marcado pelo painel"
+    timestamp inicio
+    string status "marcado, confirmado, cancelado"
+  }
+```
+
+## 6. Decisões iniciais
+
+<!-- Só decisão com mais de uma opção razoável, cada uma num ADR em docs/adr/, no formato que o time já usa. -->
+
+- [ADR-0001 — <título>](./adr/0001-<titulo>.md)
+
+## 7. Riscos e incógnitas
+
+<!-- Integração não testada entra aqui com spike. Spike acima de ~8h: conversar antes de estimar. -->
+
+| Risco | Se acontecer | Chance | O que fazer | Spike (h) |
+|-------|--------------|--------|-------------|-----------|
+| | | alta / média / baixa | | |
+
+## 8. Estimativa
+
+<!-- Horas por épico com a arquitetura desenhada, incluindo os spikes. Depois de aprovada, vai para os cards do ClickUp; este documento não é atualizado. -->
+
+| Épico | Horas | Confiança | Premissas |
+|-------|-------|-----------|-----------|
+| | | alta / média / baixa | |
+| **Total** | | | |
+
+## 9. Infra e custo de operação
+
+### Implantação
+
+```mermaid
+flowchart LR
+  GH[GHCR]
+  subgraph HML[Homologação — servidor Algarys]
+    H1[api] --- H2[(Postgres)]
+  end
+  subgraph PRD[Produção — servidor do cliente]
+    P1[api] --- P2[(Postgres)]
+  end
+  GH --> H1
+  GH --> P1
+```
+
+- **CI/CD:** segue o padrão de CI/CD da Algarys. <!-- Se não seguir, diga o que muda e por quê. -->
+- **Contas que o cliente precisa criar e pagar** (entram no onboarding):
+  - [ ] <!-- VPS, OpenAI, Twilio, domínio, AWS... -->
+- **Custo mensal estimado:** R$ <valor>
+  - **Volume de uso (premissa combinada com o Produto):** <!-- ex.: 500 conversas/mês, 2.000 áudios/mês -->
+  - **Conta:** <!-- como o valor foi calculado, serviço por serviço -->
+
+## 10. Plano de entrega
+
+<!-- Sem datas (moram no ClickUp) e sem fatiamento em issues (é com o seu fluxo). -->
+
+1. **Spikes:** <!-- os da seção 7 abrem o projeto -->
+2. **<Épico>** — por que vem nesta ordem
+3. ...
+
+- **Primeiro marco de homologação:** <!-- a partir de qual épico o Produto já testa algo de ponta a ponta -->
+
+## 11. Revisão
+
+| Campo | |
+|-------|-|
+| Data da call | dd/mm/aaaa |
+| Revisor | João |
+| Resultado | `aprovado` · `aprovado com ajustes` · `volta` |
+
+**Decisões e ajustes da conversa:**
+
+-
