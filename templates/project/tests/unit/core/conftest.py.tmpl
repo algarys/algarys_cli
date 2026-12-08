@@ -1,0 +1,34 @@
+import importlib
+from collections.abc import Iterator
+from unittest.mock import Mock
+
+import pytest
+
+from app.core import observability
+
+
+@pytest.fixture
+def observability_mocks(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Mock]]:
+    importlib.reload(observability)
+    client = Mock(name="Langfuse")
+    monkeypatch.setattr("langfuse.Langfuse", client)
+    monkeypatch.setattr(observability, "Langfuse", client, raising=False)
+    mocks = {"client": client}<% if eq .Framework "openai-agents" %>
+    instrumentor = Mock(name="OpenAIAgentsInstrumentor")
+    disabled = Mock(name="set_tracing_disabled")
+    monkeypatch.setattr(
+        "openinference.instrumentation.openai_agents.OpenAIAgentsInstrumentor",
+        instrumentor,
+    )
+    monkeypatch.setattr(
+        observability, "OpenAIAgentsInstrumentor", instrumentor, raising=False
+    )
+    monkeypatch.setattr("agents.set_tracing_disabled", disabled)
+    monkeypatch.setattr(observability, "set_tracing_disabled", disabled, raising=False)
+    mocks.update(instrumentor=instrumentor, disabled=disabled)<% else %>
+    handler = Mock(name="CallbackHandler")
+    monkeypatch.setattr("langfuse.langchain.CallbackHandler", handler)
+    monkeypatch.setattr(observability, "CallbackHandler", handler, raising=False)
+    mocks["handler"] = handler<% end %>
+    yield mocks
+    importlib.reload(observability)

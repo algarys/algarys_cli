@@ -766,13 +766,16 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.presentation.http.routes.health import router as health_router
 from app.core.logging import setup_logging
+from app.core.observability import setup_observability, shutdown_observability
 from app.core.settings import settings
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     setup_logging()
+    setup_observability(settings)
     yield
+    shutdown_observability()
 
 
 app = FastAPI(title="%s", version="0.1.0", lifespan=lifespan)

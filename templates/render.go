@@ -38,10 +38,16 @@ var frameworks = map[string]bool{"openai-agents": true, "langgraph": true}
 
 func temFrontend(d Data) bool { return d.TemFrontend }
 
+func usaOpenAIAgents(d Data) bool { return d.Framework == "openai-agents" }
+
+func usaLangGraph(d Data) bool { return d.Framework == "langgraph" }
+
 // conditionalPaths lista diretórios e arquivos (sem .tmpl) gerados só quando a condição vale.
 var conditionalPaths = map[string]func(Data) bool{
 	"frontend": temFrontend,
 	"docs/adr/0002-duas-imagens-uma-unidade-de-deploy.md": temFrontend,
+	"tests/unit/core/test_observability_openai_agents.py": usaOpenAIAgents,
+	"tests/unit/core/test_observability_langgraph.py":     usaLangGraph,
 }
 
 func NewData(projeto string, temFrontend bool, framework string) Data {
